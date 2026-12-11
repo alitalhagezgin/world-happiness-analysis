@@ -19,3 +19,4 @@ site/dist/
 Thumbs.db
 .vscode/
 .idea/
+*.tsbuildinfo

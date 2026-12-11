@@ -290,3 +290,88 @@ def bivariate(latest: pd.DataFrame, units: Units) -> dict[str, dict[str, float]]
     fig.tight_layout()
     _save(fig, "bivariate.png")
     return results
+
+
+MODEL_SERIES = [
+    ("cross_section", "Cross-section (latest year)"),
+    ("panel_pooled", "Pooled panel, year FE"),
+    ("panel_country_fe", "Within-country (two-way FE)"),
+]
+
+
+def importance_figure(summary: dict[str, Any]) -> None:
+    """Standardized betas with 95% CIs, and each factor's Shapley share of R²."""
+    cs = summary["cross_section"]
+    order = sorted(config.FACTORS, key=lambda f: cs["shapley"][f]["share"])
+    labels = [config.FACTOR_LABELS[f] for f in order]
+    y = np.arange(len(order))
+
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(12, 4.8), sharey=True, gridspec_kw={"width_ratios": [1.4, 1]}
+    )
+    offsets = [0.26, 0.0, -0.26]
+    for (key, name), off, color in zip(MODEL_SERIES, offsets, config.PALETTE, strict=False):
+        rows = {r["term"]: r for r in summary[key]["standardized"]}
+        est = np.array([rows[f]["coef"] for f in order])
+        lo = est - np.array([rows[f]["ci_low"] for f in order])
+        hi = np.array([rows[f]["ci_high"] for f in order]) - est
+        ax1.errorbar(
+            est,
+            y + off,
+            xerr=[lo, hi],
+            fmt="o",
+            ms=6,
+            color=color,
+            ecolor=color,
+            elinewidth=1.4,
+            capsize=0,
+            label=name,
+        )
+    ax1.axvline(0, color=config.BASELINE, lw=1)
+    ax1.set_yticks(y, labels)
+    ax1.grid(axis="y", visible=False)
+    ax1.set_xlabel("Standardized beta (SD change in life evaluation per 1 SD of factor)")
+    ax1.set_title("Standardized coefficients with 95% CIs")
+    ax1.legend(loc="lower right", fontsize=8)
+
+    shares_cs = [cs["shapley"][f]["share"] * 100 for f in order]
+    shares_pp = [summary["panel_pooled"]["shapley"][f]["share"] * 100 for f in order]
+    ax2.barh(y + 0.19, shares_cs, height=0.36, color=config.PALETTE[0], label="Cross-section")
+    ax2.barh(y - 0.19, shares_pp, height=0.36, color=config.PALETTE[1], label="Pooled panel")
+    for yy, v in zip(y + 0.19, shares_cs, strict=True):
+        ax2.text(v + 0.8, yy, f"{v:.0f}%", va="center", fontsize=8, color=config.INK)
+    ax2.set_xlabel("Share of explained variance (Shapley R², %)")
+    ax2.set_title(f"Relative importance (R² = {cs['r2']:.2f}, N = {cs['n']})")
+    ax2.grid(axis="y", visible=False)
+    ax2.legend(loc="lower right", fontsize=8)
+    fig.tight_layout()
+    _save(fig, "importance.png")
+
+
+def residuals_figure(data: pd.DataFrame, n_labels: int = 5) -> None:
+    """Residual vs fitted for the cross-section model, extremes labelled."""
+    fig, ax = plt.subplots(figsize=(8, 4.8))
+    ax.axhline(0, color=config.BASELINE, lw=1)
+    ax.scatter(
+        data["predicted"],
+        data["residual"],
+        s=24,
+        color=config.PALETTE[0],
+        edgecolors="white",
+        linewidths=0.6,
+    )
+    ranked = data.sort_values("residual")
+    for _, row in pd.concat([ranked.head(n_labels), ranked.tail(n_labels)]).iterrows():
+        ax.annotate(
+            row["country"],
+            (row["predicted"], row["residual"]),
+            xytext=(5, 0),
+            textcoords="offset points",
+            fontsize=8,
+            va="center",
+            color=config.INK,
+        )
+    ax.set_xlabel("Predicted life evaluation")
+    ax.set_ylabel("Residual (actual - predicted)")
+    ax.set_title("Who is happier (or less happy) than the model predicts?")
+    _save(fig, "residuals.png")

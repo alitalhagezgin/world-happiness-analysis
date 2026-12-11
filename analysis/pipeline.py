@@ -7,7 +7,7 @@ import sys
 
 import pandas as pd
 
-from analysis import clean, config, eda, load
+from analysis import clean, config, eda, load, models
 
 log = logging.getLogger("analysis")
 
@@ -79,6 +79,22 @@ def main() -> int:
     print("=== Correlation with life_ladder ===\n" + corr[config.TARGET].round(3).to_string())
     print(f"=== {trend['focus_country']} ===", trend["focus"])
     print("=== Bivariate ===\n" + pd.DataFrame(bivar).T.round(3).to_string())
+
+    cs = models.fit_cross_section(latest_df)
+    pooled = models.fit_pooled_panel(df, units)
+    fe = models.fit_country_fe(df, units)
+    summary = models.summarize(cs, pooled, fe, units)
+    eda.importance_figure(summary)
+    eda.residuals_figure(cs.data)
+    betas = pd.DataFrame(
+        {
+            key: {r["term"]: r["coef"] for r in summary[key]["standardized"]}
+            for key in ("cross_section", "panel_pooled", "panel_country_fe")
+        }
+    )
+    betas["shapley_share"] = {f: v["share"] for f, v in summary["cross_section"]["shapley"].items()}
+    betas["vif"] = summary["cross_section"]["vif"]
+    print("\n=== Standardized betas ===\n" + betas.round(3).to_string() + "\n")
     return 0
 
 

@@ -90,3 +90,8 @@ BASELINE = "#c2c2c2"
 NEUTRAL = "#9c9c9c"
 DIVERGING = ("#1757ac", "#efefef", "#c4302f")  # blue <-> gray <-> red
 MARKERS: list[str] = ["o", "s", "D", "^", "v", "P", "X", "*"]
+
+REPO_URL = "https://github.com/alitalhagezgin/world-happiness-analysis"
+SITE_URL = "https://alitalhagezgin.github.io/world-happiness-analysis/"
+DATA_URL = "https://worldhappiness.report/data/"
+DEFAULT_EDITION = "World Happiness Report 2024"

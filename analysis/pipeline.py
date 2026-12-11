@@ -1,4 +1,7 @@
-"""Single entry point: `python -m analysis.pipeline`."""
+"""Single entry point: `python -m analysis.pipeline`.
+
+Load -> clean -> EDA figures -> models -> JSON exports for the site and the README.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +10,7 @@ import sys
 
 import pandas as pd
 
-from analysis import clean, config, eda, load, models
+from analysis import clean, config, eda, export, load, models
 
 log = logging.getLogger("analysis")
 
@@ -45,40 +48,33 @@ def prepare_data() -> tuple[pd.DataFrame, clean.Units, load.RawData]:
     print("\n=== Coverage by year ===\n" + clean.coverage_by_year(df).to_string() + "\n")
 
     config.PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    df.to_csv(config.PROCESSED_FILE, index=False, float_format="%.4f")
+    df.to_csv(config.PROCESSED_FILE, index=False, float_format="%.4f", lineterminator="\n")
     log.info("Wrote %s", config.PROCESSED_FILE.relative_to(config.ROOT))
     return df, units, raw
 
 
-def main() -> int:
-    setup_logging()
-    try:
-        df, units, raw = prepare_data()
-    except load.RawDataNotFoundError as exc:
-        log.error("%s", exc)
-        return 1
+def run() -> None:
+    df, units, raw = prepare_data()
     latest = clean.select_latest_year(df)
     log.info(
-        "Latest year with good coverage: %d (N=%d complete of max %d countries/year, "
+        "Latest year with good coverage: %d (N=%d complete; max %d countries/year; "
         "threshold %.0f%%)",
         latest.year,
         latest.n_complete,
         latest.max_countries,
         latest.threshold * 100,
     )
-
     latest_df = df[df["year"] == latest.year]
+
     eda.apply_style()
-    rankings = eda.latest_rankings(latest_df)
-    regions = eda.region_distribution(latest_df)
-    corr = eda.correlation_matrix(latest_df)
-    trend = eda.world_trend(df)
-    bivar = eda.bivariate(latest_df, units)
-    print("\n=== Top 3 ===", [r["country"] for r in rankings["top"][:3]])
-    print("=== Region medians ===\n" + pd.Series(regions).to_string())
-    print("=== Correlation with life_ladder ===\n" + corr[config.TARGET].round(3).to_string())
-    print(f"=== {trend['focus_country']} ===", trend["focus"])
-    print("=== Bivariate ===\n" + pd.DataFrame(bivar).T.round(3).to_string())
+    eda_summary = {
+        "latest_year": latest.year,
+        "rankings": eda.latest_rankings(latest_df),
+        "region_medians": eda.region_distribution(latest_df),
+        "correlations": eda.correlation_matrix(latest_df)[config.TARGET].to_dict(),
+        "trend": eda.world_trend(df),
+        "bivariate": eda.bivariate(latest_df, units),
+    }
 
     cs = models.fit_cross_section(latest_df)
     pooled = models.fit_pooled_panel(df, units)
@@ -86,15 +82,21 @@ def main() -> int:
     summary = models.summarize(cs, pooled, fe, units)
     eda.importance_figure(summary)
     eda.residuals_figure(cs.data)
-    betas = pd.DataFrame(
-        {
-            key: {r["term"]: r["coef"] for r in summary[key]["standardized"]}
-            for key in ("cross_section", "panel_pooled", "panel_country_fe")
-        }
-    )
-    betas["shapley_share"] = {f: v["share"] for f, v in summary["cross_section"]["shapley"].items()}
-    betas["vif"] = summary["cross_section"]["vif"]
-    print("\n=== Standardized betas ===\n" + betas.round(3).to_string() + "\n")
+
+    export.write_all(df, latest_df, cs, summary, eda_summary, latest, units, raw.path.name)
+
+    print("\n=== Bivariate (latest year) ===")
+    print(pd.DataFrame(eda_summary["bivariate"]).T.round(3).to_string())
+    print("\n=== Model summary ===\n" + export.markdown_summary(summary))
+
+
+def main() -> int:
+    setup_logging()
+    try:
+        run()
+    except load.RawDataNotFoundError as exc:
+        log.error("%s", exc)
+        return 1
     return 0
 
 

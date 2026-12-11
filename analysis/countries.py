@@ -126,3 +126,20 @@ def map_countries(names: list[str]) -> dict[str, tuple[str, str]]:
             "Unmapped countries - add them to analysis/countries.py:\n  " + "\n  ".join(missing)
         )
     return result
+
+
+# Ten WHR regions folded into eight colour groups: more than eight categorical hues
+# cannot be told apart reliably, so charts colour by group and show the region on hover.
+REGION_GROUP: dict[str, str] = {
+    "Western Europe": "Western Europe",
+    "North America and ANZ": "North America & ANZ",
+    "Latin America and Caribbean": "Latin America & Caribbean",
+    "Central and Eastern Europe": "Eastern Europe & CIS",
+    "Commonwealth of Independent States": "Eastern Europe & CIS",
+    "East Asia": "East & Southeast Asia",
+    "Southeast Asia": "East & Southeast Asia",
+    "South Asia": "South Asia",
+    "Middle East and North Africa": "Middle East & N. Africa",
+    "Sub-Saharan Africa": "Sub-Saharan Africa",
+}
+REGION_GROUPS: list[str] = list(dict.fromkeys(REGION_GROUP.values()))

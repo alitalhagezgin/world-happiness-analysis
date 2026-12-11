@@ -71,3 +71,22 @@ COVERAGE_THRESHOLD = 0.80
 FOCUS_ISO3 = "TUR"  # country highlighted against the world average
 FLOAT_DECIMALS = 3
 SEED = 42
+
+# Reference data-viz palette (validated categorical order; see README "Design").
+PALETTE: list[str] = [
+    "#257de0",
+    "#f47230",
+    "#00b894",
+    "#f2a600",
+    "#ee7fac",
+    "#008a17",
+    "#6a4ce2",
+    "#ec4647",
+]
+INK = "#191919"
+INK_MUTED = "#666666"
+GRID = "#e7e7e7"
+BASELINE = "#c2c2c2"
+NEUTRAL = "#9c9c9c"
+DIVERGING = ("#1757ac", "#efefef", "#c4302f")  # blue <-> gray <-> red
+MARKERS: list[str] = ["o", "s", "D", "^", "v", "P", "X", "*"]

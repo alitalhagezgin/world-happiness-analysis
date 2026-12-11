@@ -14,7 +14,7 @@ from typing import Literal
 import pandas as pd
 
 from analysis import config
-from analysis.countries import canonical_name, map_countries
+from analysis.countries import REGION_GROUP, canonical_name, map_countries
 
 log = logging.getLogger(__name__)
 
@@ -82,7 +82,8 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     mapping = map_countries(out["country"].tolist())
     out["iso3"] = out["country"].map(lambda c: mapping[c][0])
     out["region"] = out["country"].map(lambda c: mapping[c][1])
-    cols = ["country", "iso3", "region", "year", config.TARGET, *config.FACTORS]
+    out["region_group"] = out["region"].map(REGION_GROUP)
+    cols = ["country", "iso3", "region", "region_group", "year", config.TARGET, *config.FACTORS]
     return out[cols].sort_values(["country", "year"]).reset_index(drop=True)
 
 
@@ -163,4 +164,29 @@ def orient_contributions(df: pd.DataFrame) -> pd.DataFrame:
     """Flip reversed contribution columns so every factor keeps its raw direction."""
     out = df.copy()
     out[REVERSED_CONTRIBUTIONS] = -out[REVERSED_CONTRIBUTIONS]
+    return out
+
+
+# Values in WHR contribution files that are placeholders for missing data, not
+# measurements: (ISO3, factor, first affected year). Venezuela's GDP contribution is
+# 0.85 in 2020 and exactly 0.000 from 2021 onwards (below Yemen and DR Congo), because
+# its GDP series stopped being published.
+CONTRIBUTION_PLACEHOLDERS: list[tuple[str, str, int]] = [
+    ("VEN", "log_gdp_per_capita", 2021),
+]
+
+
+def mask_placeholders(df: pd.DataFrame) -> pd.DataFrame:
+    """Set known placeholder zeros to missing (logged), so they are not used as data."""
+    out = df.copy()
+    for iso3, factor, first_year in CONTRIBUTION_PLACEHOLDERS:
+        hit = (out["iso3"] == iso3) & (out["year"] >= first_year) & (out[factor] == 0)
+        if hit.any():
+            log.warning(
+                "Treating %d placeholder zero(s) of %s for %s as missing",
+                int(hit.sum()),
+                factor,
+                iso3,
+            )
+            out.loc[hit, factor] = float("nan")
     return out

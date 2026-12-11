@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Raw data is not redistributed (see data/raw/README.md)
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/README.md
+
+# Node / site
+site/node_modules/
+site/dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
